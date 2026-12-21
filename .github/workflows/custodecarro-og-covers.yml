@@ -1,0 +1,45 @@
+name: Custo de Carro - Gerar Capas OG e Validar
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Semanal (segunda-feira as 09:00 BRT / 12:00 UTC) para garantir capas OG atualizadas
+    - cron: '0 12 * * 1'
+
+permissions:
+  contents: write
+
+jobs:
+  og-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Generate OG SVG covers for articles
+        working-directory: sites/custodecarro.com
+        run: python scripts/generate_og_covers.py
+
+      - name: Run deterministic SEO & HTML audit
+        working-directory: sites/custodecarro.com
+        run: python scripts/audit_site.py
+
+      - name: Commit and push updated OG covers
+        run: |
+          git config user.name "Custo de Carro Bot"
+          git config user.email "bot@custodecarro.com"
+          git add sites/custodecarro.com/assets/ sites/custodecarro.com/artigos/
+          if git diff --staged --quiet; then
+            echo "Nenhuma alteracao de capa OG para commitar."
+          else
+            git commit -m "chore(custodecarro): atualiza capas OG e meta tags [skip ci]"
+            git pull --rebase origin main
+            git push origin main
+          fi
